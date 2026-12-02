@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiswaHub — Sistem Manajemen Siswa (CRUD &amp; REST API)</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">SH</div>
+        <div>
+          <h1>SiswaHub</h1>
+          <p class="subtitle">Sistem Manajemen Siswa Terintegrasi REST API</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-api-config" class="btn btn-outline" title="Atur Endpoint API">
+          <span id="api-status-dot" class="status-dot status-checking"></span>
+          <span id="api-status-label">Memeriksa API...</span>
+        </button>
+        <button type="button" id="btn-toggle-inspector" class="btn btn-outline">
+          Log API <span id="inspector-count" class="badge-count">0</span>
+        </button>
+        <button type="button" id="btn-add-student" class="btn btn-primary">
+          + Tambah Siswa
+        </button>
+      </div>
+    </header>
+
+    <!-- Unconnected / External API Notice Banner -->
+    <section id="connection-banner" class="alert-banner hidden" role="status">
+      <div class="alert-content">
+        <strong id="banner-title">Koneksi API belum terhubung</strong>
+        <p id="banner-desc">
+          Jalankan <code>python server.py</code> untuk API Lokal SQLite, atau masukkan URL MockAPI / REST API eksternal Anda.
+        </p>
+      </div>
+      <div class="alert-actions">
+        <button type="button" id="btn-banner-config" class="btn btn-sm btn-primary">Atur URL API</button>
+        <button type="button" id="btn-banner-retry" class="btn btn-sm btn-outline">Coba Lagi</button>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Ringkasan Data Siswa">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Siswa</span>
+        <strong id="kpi-total" class="kpi-value">0</strong>
+        <span class="kpi-meta" id="kpi-endpoint-mode">Sumber: -</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Siswa Aktif</span>
+        <strong id="kpi-aktif" class="kpi-value text-success">0</strong>
+        <span class="kpi-meta" id="kpi-aktif-pct">0% dari total</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Rata-Rata Nilai</span>
+        <strong id="kpi-avg" class="kpi-value text-primary">-</strong>
+        <span class="kpi-meta">Skala 0 – 100</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Jumlah Jurusan</span>
+        <strong id="kpi-jurusan" class="kpi-value">0</strong>
+        <span class="kpi-meta" id="kpi-lulus-cuti">Lulus: 0 • Cuti: 0</span>
+      </article>
+    </section>
+
+    <!-- Main Data Card -->
+    <main class="panel">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <label for="search-input" class="sr-only">Cari siswa</label>
+          <input
+            type="search"
+            id="search-input"
+            class="input"
+            placeholder="Cari NIS, nama, kelas, jurusan, email, atau data bebas..."
+          />
+        </div>
+
+        <div class="filter-group">
+          <select id="filter-status" class="select" aria-label="Filter status">
+            <option value="">Semua Status</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Lulus">Lulus</option>
+            <option value="Cuti">Cuti</option>
+            <option value="Nonaktif">Nonaktif</option>
+          </select>
+
+          <select id="filter-jurusan" class="select" aria-label="Filter jurusan">
+            <option value="">Semua Jurusan</option>
+          </select>
+
+          <select id="filter-gender" class="select" aria-label="Filter jenis kelamin">
+            <option value="">Semua Gender</option>
+            <option value="Laki-laki">Laki-laki</option>
+            <option value="Perempuan">Perempuan</option>
+          </select>
+
+          <select id="sort-select" class="select" aria-label="Urutkan data">
+            <option value="id:desc">Terbaru</option>
+            <option value="nama:asc">Nama (A–Z)</option>
+            <option value="nama:desc">Nama (Z–A)</option>
+            <option value="nis:asc">NIS (Naik)</option>
+            <option value="nilai_rata:desc">Nilai Tertinggi</option>
+          </select>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" id="btn-seed" class="btn btn-sm btn-outline" title="Isi 6 data contoh via POST API">
+            Muat Contoh
+          </button>
+          <button type="button" id="btn-export-csv" class="btn btn-sm btn-outline">Export CSV</button>
+          <button type="button" id="btn-export-json" class="btn btn-sm btn-outline">Export JSON</button>
+          <button type="button" id="btn-refresh" class="btn btn-sm btn-outline">Segarkan</button>
+        </div>
+      </div>
+
+      <!-- Table Wrapper -->
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>NIS</th>
+              <th>Nama Siswa</th>
+              <th>Kelas &amp; Jurusan</th>
+              <th>Kontak</th>
+              <th>Nilai</th>
+              <th>Status</th>
+              <th>Data Bebas</th>
+              <th class="col-actions">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="students-tbody">
+            <tr>
+              <td colspan="8" class="empty-state">Memuat data dari API...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="panel-footer">
+        <span id="table-summary">Menampilkan 0 siswa</span>
+        <span class="api-url-display">Endpoint aktif: <code id="active-endpoint-text">-</code></span>
+      </footer>
+    </main>
+
+    <!-- Live API Request Inspector -->
+    <section id="api-inspector" class="inspector-panel hidden" aria-label="API Inspector">
+      <div class="inspector-header">
+        <div>
+          <h2>Live API Request Log</h2>
+          <p class="inspector-sub">Pantau setiap permintaan HTTP (GET, POST, PUT, DELETE) secara langsung.</p>
+        </div>
+        <div class="inspector-actions">
+          <button type="button" id="btn-clear-logs" class="btn btn-sm btn-outline">Bersihkan Log</button>
+          <button type="button" id="btn-close-inspector" class="btn btn-sm btn-outline">Tutup</button>
+        </div>
+      </div>
+      <div id="inspector-list" class="inspector-list">
+        <p class="empty-log">Belum ada permintaan API tercatat.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Add / Edit Student -->
+  <div id="student-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="modal-title">Tambah Data Siswa</h2>
+        <button type="button" class="icon-close" data-close-modal="student-modal" aria-label="Tutup">&times;</button>
+      </div>
+
+      <form id="student-form" class="modal-body" novalidate>
+        <input type="hidden" id="field-id" />
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="field-nis">NIS <span class="req">*</span></label>
+            <input type="text" id="field-nis" class="input" required placeholder="Contoh: 2026007" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-nama">Nama Lengkap <span class="req">*</span></label>
+            <input type="text" id="field-nama" class="input" required placeholder="Contoh: Nadia Kusuma" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-kelas">Kelas <span class="req">*</span></label>
+            <input type="text" id="field-kelas" class="input" required placeholder="Contoh: XI RPL 1" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-jurusan">Jurusan <span class="req">*</span></label>
+            <input type="text" id="field-jurusan" class="input" list="jurusan-suggestions" required placeholder="Contoh: Rekayasa Perangkat Lunak" />
+            <datalist id="jurusan-suggestions">
+              <option value="IPA"></option>
+              <option value="IPS"></option>
+              <option value="Rekayasa Perangkat Lunak"></option>
+              <option value="Teknik Komputer dan Jaringan"></option>
+              <option value="Desain Komunikasi Visual"></option>
+              <option value="Akuntansi"></option>
+            </datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="field-gender">Jenis Kelamin</label>
+            <select id="field-gender" class="select">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="field-status">Status</label>
+            <select id="field-status" class="select">
+              <option value="Aktif">Aktif</option>
+              <option value="Lulus">Lulus</option>
+              <option value="Cuti">Cuti</option>
+              <option value="Nonaktif">Nonaktif</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="field-email">Email</label>
+            <input type="email" id="field-email" class="input" placeholder="nama@sekolah.sch.id" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-telepon">No. Telepon</label>
+            <input type="text" id="field-telepon" class="input" placeholder="0812xxxxxxxx" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-nilai">Nilai Rata-rata (0–100)</label>
+            <input type="number" id="field-nilai" class="input" min="0" max="100" step="0.1" placeholder="88.5" />
+          </div>
+
+          <div class="form-group form-span-2">
+            <label for="field-alamat">Alamat</label>
+            <textarea id="field-alamat" class="input textarea" rows="2" placeholder="Alamat lengkap siswa"></textarea>
+          </div>
+        </div>
+
+        <!-- Custom Dynamic Free-Form Fields -->
+        <div class="custom-fields-box">
+          <div class="custom-fields-header">
+            <div>
+              <h3>Atribut Bebas / Tambahan (Opsional)</h3>
+              <p>Tambahkan field dinamis sesuai kebutuhan (mis. Ekstrakurikuler, Beasiswa, Hobi, Wali Kelas).</p>
+            </div>
+            <button type="button" id="btn-add-custom-field" class="btn btn-sm btn-outline">+ Tambah Field</button>
+          </div>
+          <div id="custom-fields-list" class="custom-fields-list"></div>
+        </div>
+
+        <p id="form-error" class="form-error hidden" role="alert"></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="student-modal">Batal</button>
+          <button type="submit" id="btn-submit-student" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Student Detail -->
+  <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detail-title">Detail Data Siswa</h2>
+        <button type="button" class="icon-close" data-close-modal="detail-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="detail-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="detail-modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Confirmation -->
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="delete-title">Hapus Data Siswa?</h2>
+        <button type="button" class="icon-close" data-close-modal="delete-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-message">Data siswa ini akan dihapus permanen melalui API.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="delete-modal">Batal</button>
+        <button type="button" id="btn-confirm-delete" class="btn btn-danger">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: API Configuration -->
+  <div id="api-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="api-modal-title">Konfigurasi Integrasi API</h2>
+        <button type="button" class="icon-close" data-close-modal="api-modal" aria-label="Tutup">&times;</button>
+      </div>
+
+      <form id="api-config-form" class="modal-body">
+        <div class="form-group">
+          <label for="api-mode-select">Mode Sumber API</label>
+          <select id="api-mode-select" class="select">
+            <option value="local">API Lokal Python + SQLite (/api/students)</option>
+            <option value="external">API Eksternal / MockAPI.io / Custom REST API</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-top: 14px;">
+          <label for="api-url-input">URL Endpoint Resource Siswa</label>
+          <input
+            type="url"
+            id="api-url-input"
+            class="input"
+            placeholder="https://6xxxxxxx.mockapi.io/api/v1/students"
+          />
+          <p class="field-hint">
+            Gunakan URL endpoint koleksi (contoh: <code>http://127.0.0.1:8000/api/students</code> atau URL resource MockAPI Anda).
+          </p>
+        </div>
+
+        <div class="api-help-box">
+          <strong>Tips Integrasi MockAPI.io:</strong>
+          <ol>
+            <li>Buat project gratis di <code>mockapi.io</code> dan tambah resource bernama <code>students</code>.</li>
+            <li>Tempel URL endpoint-nya di kolom di atas, lalu klik <strong>Simpan &amp; Hubungkan</strong>.</li>
+            <li>Klik tombol <strong>Muat Contoh</strong> di halaman utama untuk langsung mengisi 6 data siswa via <code>POST</code>.</li>
+          </ol>
+        </div>
+
+        <p id="api-config-status" class="field-hint"></p>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-test-api" class="btn btn-outline">Uji Koneksi</button>
+          <button type="submit" class="btn btn-primary">Simpan &amp; Hubungkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
